@@ -1,0 +1,49 @@
+cmake_minimum_required(VERSION 3.20)
+project(ccwc LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Export compile commands for clangd/Eglot
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Optional: clang-tidy if available
+find_program(CLANG_TIDY_EXE NAMES clang-tidy)
+if(CLANG_TIDY_EXE)
+  set(CMAKE_CXX_CLANG_TIDY "${CLANG_TIDY_EXE}")
+endif()
+
+# Optional: ccache if available
+find_program(CCACHE_PROGRAM ccache)
+if(CCACHE_PROGRAM)
+  set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+endif()
+
+
+add_executable(ccwc src/main.cc)
+target_link_libraries(ccwc cxxopts::cxxopts)
+
+# Dependencies via FetchContent
+include(FetchContent)
+
+# cxxopts for command line parsing
+FetchContent_Declare(
+  cxxopts
+  GIT_REPOSITORY https://github.com/jarro2783/cxxopts.git
+  GIT_TAG v3.1.1
+)
+FetchContent_MakeAvailable(cxxopts)
+
+# GoogleTest
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+)
+FetchContent_MakeAvailable(googletest)
+
+enable_testing()
+add_executable(ccwc_tests test/ccwc_tests.cc)
+target_link_libraries(ccwc_tests gtest gtest_main)
+include(GoogleTest)
+gtest_discover_tests(ccwc_tests)

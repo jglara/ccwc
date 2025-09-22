@@ -1,0 +1,89 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20
+  },
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug",
+      "generator": "Ninja",
+      "binaryDir": "build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "debug-clang18",
+      "displayName": "Debug (Clang 18)",
+      "inherits": "debug",
+      "binaryDir": "build/debug-clang18",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++-18",
+        "CMAKE_FETCHCONTENT_FULLY_DISCONNECTED": "ON",
+        "FETCHCONTENT_SOURCE_DIR_CXXOPTS": "${sourceDir}/build/debug/_deps/cxxopts-src",
+        "FETCHCONTENT_SOURCE_DIR_GOOGLETEST": "${sourceDir}/build/debug/_deps/googletest-src"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release",
+      "generator": "Ninja",
+      "binaryDir": "build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "release-clang18",
+      "displayName": "Release (Clang 18)",
+      "inherits": "release",
+      "binaryDir": "build/release-clang18",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++-18",
+        "CMAKE_FETCHCONTENT_FULLY_DISCONNECTED": "ON",
+        "FETCHCONTENT_SOURCE_DIR_CXXOPTS": "${sourceDir}/build/debug/_deps/cxxopts-src",
+        "FETCHCONTENT_SOURCE_DIR_GOOGLETEST": "${sourceDir}/build/debug/_deps/googletest-src"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "debug-clang18",
+      "configurePreset": "debug-clang18"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "release-clang18",
+      "configurePreset": "release-clang18"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "debug-clang18",
+      "configurePreset": "debug-clang18"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "release-clang18",
+      "configurePreset": "release-clang18"
+    }
+  ]
+}
