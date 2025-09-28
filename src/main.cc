@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
 
   options.add_options()
       ("c,bytes", "print the byte counts", cxxopts::value<bool>()->default_value("false"))
+      ("l,lines", "print the line counts", cxxopts::value<bool>()->default_value("false"))
       ("h,help", "Print usage")      
       ("file", "File to process", cxxopts::value<std::string>() );
 
@@ -44,6 +45,19 @@ int main(int argc, char* argv[]) {
         .transform([](std::ifstream&& ifs) {
           auto r = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                  std::istreambuf_iterator<char>{});
+          return static_cast<std::size_t>(rng::distance(r));
+        });
+
+    if (c) {
+      std::cout << *c << "\n";
+    } else {
+      std::cout << c.error() << "\n";
+    }
+  } else if (result.count("lines")) {
+    auto c = get_file_from_options(result)
+        .transform([](std::ifstream&& ifs) {
+          auto r = rng::subrange(std::istreambuf_iterator<char>{ifs},
+                                 std::istreambuf_iterator<char>{}) | std::views::filter([](auto c) { return (c=='\n');});
           return static_cast<std::size_t>(rng::distance(r));
         });
 
