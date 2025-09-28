@@ -4,7 +4,6 @@
 #include <expected>
 #include <cstddef>
 #include <iterator>
-#include <optional>
 #include <numeric>
 #include <ranges>
 #include <string>
@@ -12,22 +11,10 @@
 namespace rng = std::ranges;
 
 struct count_acum_t {
-  std::optional<std::size_t> bytes;
-  std::optional<std::size_t> lines;
-
-  static count_acum_t from_options(const cxxopts::ParseResult& options) {
-    count_acum_t counts{};
-    if (options.count("bytes")) counts.bytes = 0U;
-    if (options.count("lines")) counts.lines = 0U;
-    return counts;
-  }
+  std::size_t bytes = 0;
+  std::size_t lines = 0;
 };
 
-std::ostream& operator<<(std::ostream& os, const count_acum_t& counts) {
-  if (counts.bytes) os << *counts.bytes << ' ';
-  if (counts.lines) os << *counts.lines << ' ';
-  return os;
-}
 
 std::expected<std::ifstream, std::string> get_file_from_options(const cxxopts::ParseResult& result) {
   if (!result.count("file")) {
@@ -57,19 +44,14 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  auto init = count_acum_t::from_options(result);
-  if (!init.bytes && !init.lines) {
-    std::cout << "No options given" << '\n';
-    return 0;
-  }
 
   auto counts = get_file_from_options(result)
-      .transform([init](std::ifstream&& ifs) {
+      .transform([](std::ifstream&& ifs) {
         auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                    std::istreambuf_iterator<char>{});
-        return rng::fold_left(range, init, [](count_acum_t acc, char ch) {
-          if (acc.bytes) ++(*acc.bytes);
-          if (acc.lines && ch == '\n') ++(*acc.lines);
+        return rng::fold_left(range, count_acum_t{0,0}, [](count_acum_t acc, char ch) {
+          ++acc.bytes;
+          if (ch == '\n') ++acc.lines;
           return acc;
         });
       });
@@ -79,7 +61,12 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-
-  std::cout << *counts << result["file"].as<std::string>() << "\n";
+  if (result.count("bytes")) {
+    std::cout << (*counts).bytes << " ";  
+  }
+  if (result.count("lines")) {
+    std::cout << (*counts).lines << " ";  
+  }
+  std::cout << result["file"].as<std::string>() << "\n";
   return 0;
 }
