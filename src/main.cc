@@ -10,31 +10,81 @@
 
 namespace rng = std::ranges;
 
-struct count_acum_t {
-  std::size_t bytes = 0;
-  std::size_t lines = 0;
-  std::size_t words = 0;
-  bool prev_is_space = true;
+struct ByteCounter {
+  size_t count = 0;
 
-  static void print_selected(const count_acum_t& counts,
-                             const cxxopts::ParseResult& options,
-                             std::ostream& os = std::cout) {
-    bool first = true;
-    if (options.count("lines")) {
-      os << counts.lines;
-      first = false;
-    }
-    if (options.count("words")) {
-      if (!first) os << ' ';
-      os << counts.words;
-      first = false;
-    }
-    if (options.count("bytes")) {
-      if (!first) os << ' ';
-      os << counts.bytes;
-    }
+  void operator()(char ch) {
+    ++count;
   }
 };
+
+struct LineCounter {
+  size_t count = 0;
+  void operator()(char ch) {
+    count += static_cast<size_t>(ch == '\n');
+  }
+};
+
+struct WordCounter {
+  size_t count = 0;
+  bool prev_is_space = true;
+  void operator()(char ch) {
+    const bool is_space = std::isspace(static_cast<unsigned char>(ch));
+    count += static_cast<std::size_t>(prev_is_space && !is_space);
+    prev_is_space = is_space;
+  }
+};
+
+using Counter = std::variant<ByteCounter, LineCounter, WordCounter>;
+
+struct CounterCol {
+  std::vector<Counter> counters;
+
+  CounterCol &operator()(char ch) {
+
+    for(auto &counter: counters) {
+      std::visit([ch](auto &c){ c(ch); }, counter);
+    };
+
+    return *this;
+  }
+};
+
+std::ostream& operator<<(std::ostream& os, const CounterCol& col) {
+  bool first = true;
+  for (const auto& counter : col.counters) {
+    const auto value = std::visit([](const auto& c) { return c.count; }, counter);
+    if (!first) os << ' ';
+    os << value;
+    first = false;
+  }
+  return os;
+}
+
+CounterCol from_options(const cxxopts::ParseResult& result) {
+  CounterCol ccol;
+
+  const bool wants_bytes = result.count("bytes") > 0;
+  const bool wants_lines = result.count("lines") > 0;
+  const bool wants_words = result.count("words") > 0;
+  const bool wants_all = !wants_bytes && !wants_lines && !wants_words; // if not options, them all options
+
+
+  if (wants_lines or wants_all) {
+    ccol.counters.push_back(LineCounter{});
+  };
+  if (wants_words or wants_all) {
+    ccol.counters.push_back(WordCounter{});
+  };
+  if (wants_bytes or wants_all) {
+    ccol.counters.push_back(ByteCounter{});
+  }
+  
+
+  return ccol;
+
+}
+
 
 std::expected<std::ifstream, std::string> get_file_from_options(const cxxopts::ParseResult& result) {
   if (!result.count("file")) {
@@ -65,28 +115,15 @@ int main(int argc, char* argv[]) {
     return 0;
   }
 
-  const bool wants_bytes = result.count("bytes") > 0;
-  const bool wants_lines = result.count("lines") > 0;
-  const bool wants_words = result.count("words") > 0;
+  auto ccol = from_options(result);
 
-  if (!wants_bytes && !wants_lines && !wants_words) {
-    std::cout << "No options given" << '\n';
-    return 0;
-  }
-
+  
   auto counts = get_file_from_options(result)
-      .transform([=](std::ifstream&& ifs) {
+      .transform([&ccol](std::ifstream&& ifs) {
         auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                    std::istreambuf_iterator<char>{});
-        return rng::fold_left(range, count_acum_t{}, [](count_acum_t acc, char ch) {
-          ++acc.bytes;
-          if (ch == '\n') ++acc.lines;
-          
-          const bool is_space = std::isspace(static_cast<unsigned char>(ch));
-          acc.words = acc.words + static_cast<std::size_t>(acc.prev_is_space && !is_space);
-          acc.prev_is_space = is_space;
-          
-          return acc;
+        return rng::fold_left(range, std::move(ccol), [](CounterCol acc, char ch) {
+          return acc(ch);      
         });
       });
 
@@ -95,7 +132,7 @@ int main(int argc, char* argv[]) {
     return 1;
   }
 
-  count_acum_t::print_selected(*counts, result);
+  std::cout << *counts;
   std::cout << ' ' << result["file"].as<std::string>() << '\n';
   return 0;
 }
