@@ -20,7 +20,8 @@ if(CCACHE_PROGRAM)
 endif()
 
 
-add_executable(ccwc src/main.cc)
+
+add_executable(ccwc src/main.cc src/ccwc.h)
 target_link_libraries(ccwc cxxopts::cxxopts)
 
 # Dependencies via FetchContent
