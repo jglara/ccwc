@@ -1,9 +1,13 @@
-#include <cxxopts.hpp>
-#include <iostream>
-#include <fstream>
-#include <expected>
+#include <array>
+#include <climits>
 #include <cstddef>
 #include <cctype>
+#include <cstring>
+#include <cwchar>
+#include <cxxopts.hpp>
+#include <expected>
+#include <fstream>
+#include <iostream>
 #include <iterator>
 #include <ranges>
 #include <string>
@@ -35,7 +39,44 @@ struct WordCounter {
   }
 };
 
-using Counter = std::variant<ByteCounter, LineCounter, WordCounter>;
+struct CharCounter {
+  size_t count = 0;
+  void operator()(char ch) {
+
+    buffer[buffered] = ch; ++buffered;
+    
+    wchar_t wc;
+    const std::size_t result = std::mbrtowc(&wc, buffer.data(), buffered, &state);
+
+    if (result == static_cast<std::size_t>(-2)) {
+        return; // need more bytes for a complete character
+    } else if (result == static_cast<std::size_t>(-1) || buffered == buffer.size()) {
+        // encoding error: count first byte as 1 char, remove it and start again
+        ++count;
+        std::memmove(buffer.data(), buffer.data() + 1, buffered - 1);
+        --buffered;
+        state = std::mbstate_t{};
+        return;
+    } else { // completed 1 char
+      ++count;
+      const std::size_t consumed = result ? result : 1;
+      if (buffered > consumed) {
+        std::memmove(buffer.data(), buffer.data() + consumed, buffered - consumed);
+      }
+      buffered -= consumed;
+      state = std::mbstate_t{};
+    }
+
+  }
+
+  private:
+    std::mbstate_t state{};
+    std::array<char, MB_LEN_MAX> buffer{};
+    std::size_t buffered = 0;
+
+};
+
+using Counter = std::variant<ByteCounter, LineCounter, WordCounter, CharCounter>;
 
 struct CounterCol {
   std::vector<Counter> counters;
@@ -67,7 +108,8 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
   const bool wants_bytes = result.count("bytes") > 0;
   const bool wants_lines = result.count("lines") > 0;
   const bool wants_words = result.count("words") > 0;
-  const bool wants_all = !wants_bytes && !wants_lines && !wants_words; // if not options, them all options
+  const bool wants_chars = result.count("chars") > 0;
+  const bool wants_all = !wants_bytes && !wants_lines && !wants_words && !wants_chars; // if not options, them all options
 
 
   if (wants_lines or wants_all) {
@@ -76,9 +118,13 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
   if (wants_words or wants_all) {
     ccol.counters.push_back(WordCounter{});
   };
+  if (wants_chars or wants_all) {
+    ccol.counters.push_back(CharCounter{});
+  }
   if (wants_bytes or wants_all) {
     ccol.counters.push_back(ByteCounter{});
   }
+  
   
 
   return ccol;
@@ -103,6 +149,7 @@ int main(int argc, char* argv[]) {
       ("c,bytes", "print the byte counts", cxxopts::value<bool>()->default_value("false"))
       ("l,lines", "print the line counts", cxxopts::value<bool>()->default_value("false"))
       ("w,words", "print the word counts", cxxopts::value<bool>()->default_value("false"))
+      ("m,chars", "print the char counts", cxxopts::value<bool>()->default_value("false"))
       ("h,help", "Print usage")
       ("file", "File to process", cxxopts::value<std::string>());
 
