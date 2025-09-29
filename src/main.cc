@@ -89,7 +89,7 @@ int main(int argc, char* argv[]) {
   auto ccol = from_options(result);
 
   auto counts = get_file_from_options(result)
-      .transform([ccol = std::move(ccol)](input_stream input) mutable {
+      .transform([ccol = std::move(ccol)](input_stream input) {
         auto& ifs = *input.stream;
         auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                    std::istreambuf_iterator<char>{});
