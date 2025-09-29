@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -19,7 +20,7 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
   const bool wants_lines = result.count("lines") > 0;
   const bool wants_words = result.count("words") > 0;
   const bool wants_chars = result.count("chars") > 0;
-  const bool wants_all = !wants_bytes && !wants_lines && !wants_words && !wants_chars; // if not options, them all options
+  const bool wants_all = !wants_bytes && !wants_lines && !wants_words && !wants_chars; // if not options, them all options but chars
 
 
   if (wants_lines or wants_all) {
@@ -28,7 +29,7 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
   if (wants_words or wants_all) {
     ccol.counters.push_back(WordCounter{});
   };
-  if (wants_chars) {
+  if (wants_chars) { // not a default option
     ccol.counters.push_back(CharCounter{});
   }
   if (wants_bytes or wants_all) {
@@ -41,15 +42,27 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
 
 }
 
+struct input_stream {
+  std::istream* stream{&std::cin};
+  std::unique_ptr<std::ifstream> file;
+};
 
-std::expected<std::ifstream, std::string> get_file_from_options(const cxxopts::ParseResult& result) {
+std::expected<input_stream, std::string> get_file_from_options(const cxxopts::ParseResult& result) {
+  input_stream input;
+
   if (!result.count("file")) {
-    return std::unexpected("No file name provided");
+    return input;
   }
 
-  std::ifstream file(result["file"].as<std::string>());
-  if (!file) return std::unexpected("Cannot open file");
-  return file;
+  auto path = result["file"].as<std::string>();
+  auto file = std::make_unique<std::ifstream>(path, std::ios::in | std::ios::binary);
+  if (!file->is_open()) {
+    return std::unexpected("Cannot open file");
+  }
+
+  input.stream = file.get();
+  input.file = std::move(file);
+  return input;
 }
 
 int main(int argc, char* argv[]) {
@@ -75,9 +88,9 @@ int main(int argc, char* argv[]) {
 
   auto ccol = from_options(result);
 
-  
   auto counts = get_file_from_options(result)
-      .transform([ccol = std::move(ccol)](std::ifstream&& ifs) mutable {
+      .transform([ccol = std::move(ccol)](input_stream input) mutable {
+        auto& ifs = *input.stream;
         auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                    std::istreambuf_iterator<char>{});
         auto acc = rng::fold_left(range, std::move(ccol), [](CounterCol acc, char ch) {
@@ -93,6 +106,9 @@ int main(int argc, char* argv[]) {
   }
 
   std::cout << *counts;
-  std::cout << ' ' << result["file"].as<std::string>() << '\n';
+  if (result.count("file")) {
+    std::cout << ' ' << result["file"].as<std::string>();
+  }
+  std::cout << '\n';
   return 0;
 }
