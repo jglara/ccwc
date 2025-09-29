@@ -1,13 +1,12 @@
 #pragma once
 #include <cstddef>
-#include <array>
 #include <cctype>
-#include <cwchar>
-#include <cstring>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 #include <iostream>
-#include <climits>
 
 struct ByteCounter {
   size_t count = 0;
@@ -36,38 +35,111 @@ struct WordCounter {
 
 struct CharCounter {
   size_t count = 0;
-  void operator()(char ch) {
 
-    buffer[buffered] = ch; ++buffered;
-    
-    wchar_t wc;
-    const std::size_t result = std::mbrtowc(&wc, buffer.data(), buffered, &state);
-    if (result == static_cast<std::size_t>(-2)) {
-        return; // need more bytes for a complete character
-    } else if (result == static_cast<std::size_t>(-1) || buffered == buffer.size()) {
-        // encoding error: count first byte as 1 char, remove it and start again
+  void operator()(char ch) {
+    const auto byte = static_cast<std::uint8_t>(ch);
+
+    if (continuations == 0) {
+      if ((byte & 0x80) == 0) {
         ++count;
-        std::memmove(buffer.data(), buffer.data() + 1, buffered - 1);
-        --buffered;
-        state = std::mbstate_t{};
         return;
-    } else { // completed 1 char
-      ++count;
-      const std::size_t consumed = result ? result : 1;
-      if (buffered > consumed) {
-        std::memmove(buffer.data(), buffer.data() + consumed, buffered - consumed);
       }
-      buffered -= consumed;
-      state = std::mbstate_t{};
+
+      if (start_single_sequence(byte)) {
+        return;
+      }
+
+      ++count;
+      return;
     }
 
+    if (!consume_continuation(byte)) {
+      // treat prior partial sequence as invalid code point
+      ++count;
+      reset_sequence();
+      // reprocess current byte as a fresh start
+      operator()(static_cast<char>(byte));
+      return;
+    }
+
+    if (continuations == 0) {
+      if (codepoint < min_codepoint || codepoint > 0x10FFFF ||
+          (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+        ++count;
+      } else {
+        ++count;
+      }
+      reset_sequence();
+    }
   }
 
-  private:
-    std::mbstate_t state{};
-    std::array<char, MB_LEN_MAX> buffer{};
-    std::size_t buffered = 0;
+ private:
+  std::uint32_t codepoint = 0;
+  std::uint32_t min_codepoint = 0;
+  std::uint8_t continuations = 0;
+  std::uint8_t first_continuation_min = 0x80;
+  std::uint8_t first_continuation_max = 0xBF;
+  bool expect_first_continuation = false;
 
+  void reset_sequence() {
+    codepoint = 0;
+    min_codepoint = 0;
+    continuations = 0;
+    first_continuation_min = 0x80;
+    first_continuation_max = 0xBF;
+    expect_first_continuation = false;
+  }
+
+  bool start_single_sequence(std::uint8_t byte) {
+    if (byte >= 0xC2 && byte <= 0xDF) {
+      continuations = 1;
+      codepoint = byte & 0x1F;
+      min_codepoint = 0x80;
+      first_continuation_min = 0x80;
+      first_continuation_max = 0xBF;
+      expect_first_continuation = true;
+      return true;
+    }
+
+    if (byte >= 0xE0 && byte <= 0xEF) {
+      continuations = 2;
+      codepoint = byte & 0x0F;
+      min_codepoint = 0x800;
+      first_continuation_min = (byte == 0xE0) ? 0xA0 : 0x80;
+      first_continuation_max = (byte == 0xED) ? 0x9F : 0xBF;
+      expect_first_continuation = true;
+      return true;
+    }
+
+    if (byte >= 0xF0 && byte <= 0xF4) {
+      continuations = 3;
+      codepoint = byte & 0x07;
+      min_codepoint = 0x10000;
+      first_continuation_min = (byte == 0xF0) ? 0x90 : 0x80;
+      first_continuation_max = (byte == 0xF4) ? 0x8F : 0xBF;
+      expect_first_continuation = true;
+      return true;
+    }
+
+    return false;
+  }
+
+  bool consume_continuation(std::uint8_t byte) {
+    if ((byte & 0xC0) != 0x80) {
+      return false;
+    }
+
+    if (expect_first_continuation) {
+      if (byte < first_continuation_min || byte > first_continuation_max) {
+        return false;
+      }
+      expect_first_continuation = false;
+    }
+
+    codepoint = (codepoint << 6) | (byte & 0x3F);
+    --continuations;
+    return true;
+  }
 };
 
 using Counter = std::variant<ByteCounter, LineCounter, WordCounter, CharCounter>;
@@ -76,13 +148,12 @@ struct CounterCol {
   std::vector<Counter> counters;
 
   CounterCol &operator()(char ch) {
-
-    for(auto &counter: counters) {
-      std::visit([ch](auto &c){ c(ch); }, counter);
-    };
-
+    for (auto &counter : counters) {
+      std::visit([ch](auto &c) { c(ch); }, counter);
+    }
     return *this;
   }
+
 };
 
 std::ostream& operator<<(std::ostream& os, const CounterCol& col) {

@@ -1,8 +1,4 @@
-#include <array>
-#include <cstddef>
-#include <cctype>
-#include <cstring>
-#include <cwchar>
+#include <clocale>
 #include <cxxopts.hpp>
 #include <expected>
 #include <fstream>
@@ -10,6 +6,7 @@
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <utility>
 
 #include "ccwc.h"
 
@@ -32,7 +29,6 @@ CounterCol from_options(const cxxopts::ParseResult& result) {
     ccol.counters.push_back(WordCounter{});
   };
   if (wants_chars) {
-    std::setlocale(LC_ALL, "");
     ccol.counters.push_back(CharCounter{});
   }
   if (wants_bytes or wants_all) {
@@ -57,6 +53,7 @@ std::expected<std::ifstream, std::string> get_file_from_options(const cxxopts::P
 }
 
 int main(int argc, char* argv[]) {
+  std::setlocale(LC_ALL, "");
   cxxopts::Options options("ccwc", "A word count utility");
 
   options.add_options()
@@ -80,12 +77,14 @@ int main(int argc, char* argv[]) {
 
   
   auto counts = get_file_from_options(result)
-      .transform([&ccol](std::ifstream&& ifs) {
+      .transform([ccol = std::move(ccol)](std::ifstream&& ifs) mutable {
         auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
                                    std::istreambuf_iterator<char>{});
-        return rng::fold_left(range, std::move(ccol), [](CounterCol acc, char ch) {
-          return acc(ch);      
+        auto acc = rng::fold_left(range, std::move(ccol), [](CounterCol acc, char ch) {
+          acc(ch);
+          return acc;
         });
+        return acc;
       });
 
   if (!counts) {

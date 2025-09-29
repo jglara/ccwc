@@ -22,7 +22,7 @@ endif()
 
 
 add_executable(ccwc src/main.cc src/ccwc.h)
-target_link_libraries(ccwc cxxopts::cxxopts)
+target_link_libraries(ccwc PRIVATE cxxopts::cxxopts)
 
 # Dependencies via FetchContent
 include(FetchContent)
@@ -45,6 +45,7 @@ FetchContent_MakeAvailable(googletest)
 
 enable_testing()
 add_executable(ccwc_tests test/ccwc_tests.cc)
-target_link_libraries(ccwc_tests gtest gtest_main)
+target_include_directories(ccwc_tests PRIVATE src)
+target_link_libraries(ccwc_tests PRIVATE GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(ccwc_tests)
