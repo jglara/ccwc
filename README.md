@@ -32,3 +32,11 @@ For an optimized binary, switch the preset to `release` in both commands.
 cmake --build --preset debug              # ensure the tests are up to date
 ctest --preset debug --output-on-failure  # run the suite with verbose failures
 ```
+
+### Run Benchmarks
+```bash
+cmake --preset release
+cmake --build --preset release                 # builds ccwc_bench (downloads Google Benchmark the first time)
+build/release/ccwc_bench --benchmark_min_time=100ms
+```
+Adjust the `--benchmark_min_time` value to stabilize results on your machine.

@@ -19,7 +19,7 @@ std::string load_fixture(const std::string& path) {
 }
 
 const std::string& sample_payload() {
-  static const std::string data = load_fixture("test/fixtures/sample.txt");
+  static const std::string data = load_fixture("test/fixtures/test.txt");
   return data;
 }
 
