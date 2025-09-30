@@ -43,12 +43,24 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(googletest)
 
+FetchContent_Declare(
+  benchmark
+  GIT_REPOSITORY https://github.com/google/benchmark.git
+  GIT_TAG v1.8.3
+)
+set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(benchmark)
+
 enable_testing()
 add_executable(ccwc_tests test/ccwc_tests.cc)
 target_include_directories(ccwc_tests PRIVATE src)
 target_link_libraries(ccwc_tests PRIVATE GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(ccwc_tests)
+
+add_executable(ccwc_bench bench/ccwc_bench.cc)
+target_include_directories(ccwc_bench PRIVATE src)
+target_link_libraries(ccwc_bench PRIVATE benchmark::benchmark benchmark::benchmark_main)
 
 find_program(EXPECT_EXECUTABLE expect)
 find_program(WC_EXECUTABLE wc)
