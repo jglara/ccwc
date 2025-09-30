@@ -12,12 +12,6 @@ proc fail {label expected actual} {
   exit 1
 }
 
-proc normalize {text} {
-  set trimmed [string trim $text]
-  regsub -all {\s+} $trimmed " " squeezed
-  return $squeezed
-}
-
 proc run_cli {binary flags args} {
   set cmd [list exec $binary]
   foreach flag $flags {
@@ -75,8 +69,8 @@ foreach case $cases {
   set label [lindex $case 0]
   set flags [lindex $case 1]
 
-  set ccwc_output [normalize [run_cli $ccwc_path $flags [list $fixture]]]
-  set wc_output [normalize [run_cli $wc_path $flags [list $fixture]]]
+  set ccwc_output [run_cli $ccwc_path $flags [list $fixture]]
+  set wc_output [run_cli $wc_path $flags [list $fixture]]
 
   if {$ccwc_output ne $wc_output} {
     fail $label $wc_output $ccwc_output
@@ -99,8 +93,8 @@ foreach case $stdin_cases {
   set label [lindex $case 0]
   set flags [lindex $case 1]
 
-  set ccwc_output [normalize [run_cli_with_stdin $ccwc_path $flags $payload]]
-  set wc_output [normalize [run_cli_with_stdin $wc_path $flags $payload]]
+  set ccwc_output [run_cli_with_stdin $ccwc_path $flags $payload]
+  set wc_output [run_cli_with_stdin $wc_path $flags $payload]
 
   if {$ccwc_output ne $wc_output} {
     fail $label $wc_output $ccwc_output

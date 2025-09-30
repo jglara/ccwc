@@ -1,12 +1,16 @@
 #pragma once
-#include <cstddef>
+#include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <ranges>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
-#include <iostream>
 
 struct ByteCounter {
   size_t count = 0;
@@ -156,13 +160,30 @@ struct CounterCol {
 
 };
 
+namespace rng = std::ranges;
+namespace vws = std::ranges::views;
+
 std::ostream& operator<<(std::ostream& os, const CounterCol& col) {
-  bool first = true;
-  for (const auto& counter : col.counters) {
-    const auto value = std::visit([](const auto& c) { return c.count; }, counter);
-    if (!first) os << ' ';
-    os << value;
-    first = false;
+
+  if (col.counters.size() == 0 ) {
+    return os;
   }
-  return os;
+
+  auto cols_view = col.counters | vws::transform([](const auto& counter) {
+    return std::visit([](const auto& c) { return std::to_string(c.count); }, counter);
+  });
+  std::vector<std::string> cols(cols_view.begin(), cols_view.end());
+  
+  auto max_width = rng::max(cols | vws::transform([](const auto& s) {
+    return s.size();
+  }));
+  
+  rng::for_each(cols, [max_width] (std::string &str) {
+    str.insert(0, max_width - str.size(), ' ');
+  });
+
+  auto joined = cols | vws::join_with(' ');
+  std::string str(joined.begin(), joined.end());
+  
+  return os << str;
 }

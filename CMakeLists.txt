@@ -60,7 +60,7 @@ if(EXPECT_EXECUTABLE AND WC_EXECUTABLE)
             ${CMAKE_SOURCE_DIR}/test/ccwc_expect.exp
             $<TARGET_FILE:ccwc>
             ${WC_EXECUTABLE}
-            ${CMAKE_SOURCE_DIR}/test/fixtures/sample.txt)
+            ${CMAKE_SOURCE_DIR}/test/fixtures/test.txt)
   set_tests_properties(ccwc_cli_parity PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 else()
