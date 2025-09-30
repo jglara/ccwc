@@ -49,3 +49,20 @@ target_include_directories(ccwc_tests PRIVATE src)
 target_link_libraries(ccwc_tests PRIVATE GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(ccwc_tests)
+
+find_program(EXPECT_EXECUTABLE expect)
+find_program(WC_EXECUTABLE wc)
+
+if(EXPECT_EXECUTABLE AND WC_EXECUTABLE)
+  add_test(
+    NAME ccwc_cli_parity
+    COMMAND ${EXPECT_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/test/ccwc_expect.exp
+            $<TARGET_FILE:ccwc>
+            ${WC_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/test/fixtures/sample.txt)
+  set_tests_properties(ccwc_cli_parity PROPERTIES
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+else()
+  message(WARNING "expect or wc not found; skipping CLI parity test")
+endif()

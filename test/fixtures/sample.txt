@@ -1,0 +1,6 @@
+The quick brown fox
+jumps  over the lazy dog.
+Numbers: 123 456 789
+
+Tabs and spaces mix.
+Ångström and naïve façade.

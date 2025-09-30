@@ -1,0 +1,110 @@
+#!/usr/bin/env expect -f
+
+# ccwc_expect.exp: compare ccwc CLI output with coreutils wc for key flag combinations.
+# Usage (handled by CTest): expect ccwc_expect.exp <ccwc_path> <wc_path> <fixture>
+
+set timeout -1
+
+proc fail {label expected actual} {
+  puts stderr "[ccwc vs wc] $label mismatch"
+  puts stderr "  expected: $expected"
+  puts stderr "  actual  : $actual"
+  exit 1
+}
+
+proc normalize {text} {
+  set trimmed [string trim $text]
+  regsub -all {\s+} $trimmed " " squeezed
+  return $squeezed
+}
+
+proc run_cli {binary flags args} {
+  set cmd [list exec $binary]
+  foreach flag $flags {
+    lappend cmd $flag
+  }
+  foreach arg $args {
+    lappend cmd $arg
+  }
+  return [uplevel 1 $cmd]
+}
+
+proc run_cli_with_stdin {binary flags payload} {
+  set cmd [list exec $binary]
+  foreach flag $flags {
+    lappend cmd $flag
+  }
+  lappend cmd << $payload
+  return [uplevel 1 $cmd]
+}
+
+if {[llength $argv] != 3} {
+  puts stderr "usage: expect ccwc_expect.exp <ccwc_path> <wc_path> <fixture>"
+  exit 2
+}
+
+set ccwc_path [lindex $argv 0]
+set wc_path [lindex $argv 1]
+set fixture [lindex $argv 2]
+
+if {![file executable $ccwc_path]} {
+  puts stderr "ccwc binary not executable: $ccwc_path"
+  exit 2
+}
+
+if {![file executable $wc_path]} {
+  puts stderr "wc binary not executable: $wc_path"
+  exit 2
+}
+
+if {![file isfile $fixture]} {
+  puts stderr "fixture not found: $fixture"
+  exit 2
+}
+
+set cases {
+  {"default" {}}
+  {"bytes"   {-c}}
+  {"lines"   {-l}}
+  {"words"   {-w}}
+  {"chars"   {-m}}
+  {"combo"   {-l -w -c}}
+}
+
+foreach case $cases {
+  set label [lindex $case 0]
+  set flags [lindex $case 1]
+
+  set ccwc_output [normalize [run_cli $ccwc_path $flags [list $fixture]]]
+  set wc_output [normalize [run_cli $wc_path $flags [list $fixture]]]
+
+  if {$ccwc_output ne $wc_output} {
+    fail $label $wc_output $ccwc_output
+  }
+}
+
+# Also verify stdin handling mirrors wc for core options.
+set stdin_cases {
+  {"stdin-bytes" {-c}}
+  {"stdin-lines" {-l}}
+  {"stdin-words" {-w}}
+  {"stdin-chars" {-m}}
+}
+
+set fh [open $fixture r]
+set payload [read $fh]
+close $fh
+
+foreach case $stdin_cases {
+  set label [lindex $case 0]
+  set flags [lindex $case 1]
+
+  set ccwc_output [normalize [run_cli_with_stdin $ccwc_path $flags $payload]]
+  set wc_output [normalize [run_cli_with_stdin $wc_path $flags $payload]]
+
+  if {$ccwc_output ne $wc_output} {
+    fail $label $wc_output $ccwc_output
+  }
+}
+
+puts "ccwc vs wc parity checks passed"
