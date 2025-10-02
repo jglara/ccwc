@@ -21,7 +21,7 @@ endif()
 
 
 
-add_executable(ccwc src/main.cc src/ccwc.h)
+add_executable(ccwc src/main.cc src/ccwc.cc src/ccwc.h)
 target_link_libraries(ccwc PRIVATE cxxopts::cxxopts)
 
 # Dependencies via FetchContent
@@ -52,13 +52,13 @@ set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(benchmark)
 
 enable_testing()
-add_executable(ccwc_tests test/ccwc_tests.cc)
+add_executable(ccwc_tests test/ccwc_tests.cc src/ccwc.cc)
 target_include_directories(ccwc_tests PRIVATE src)
 target_link_libraries(ccwc_tests PRIVATE GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(ccwc_tests)
 
-add_executable(ccwc_bench bench/ccwc_bench.cc)
+add_executable(ccwc_bench bench/ccwc_bench.cc src/ccwc.cc)
 target_include_directories(ccwc_bench PRIVATE src)
 target_link_libraries(ccwc_bench PRIVATE benchmark::benchmark benchmark::benchmark_main)
 
