@@ -1,3 +1,4 @@
+
 #include <clocale>
 #include <cxxopts.hpp>
 #include <expected>
@@ -88,14 +89,11 @@ int main(int argc, char* argv[]) {
 
   auto counts = get_file_from_options(parsed_options)
       .transform([ccol = from_options(parsed_options)](input_stream input) mutable {
-        auto& ifs = *input.stream;
-        auto range = rng::subrange(std::istreambuf_iterator<char>{ifs},
+        auto& in = *input.stream;
+        auto range = rng::subrange(std::istreambuf_iterator<char>{in},
                                    std::istreambuf_iterator<char>{});
+        count_all(in, ccol);
 
-        rng::for_each(range, [&ccol] (char ch) {
-            ccol(ch);
-        });
-        
         return ccol;
       });
 
@@ -111,3 +109,4 @@ int main(int argc, char* argv[]) {
   std::cout << '\n';
   return 0;
 }
+

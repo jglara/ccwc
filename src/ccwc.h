@@ -11,6 +11,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <iostream>
 
 struct ByteCounter {
   size_t count = 0;
@@ -187,3 +188,13 @@ std::ostream& operator<<(std::ostream& os, const CounterCol& col) {
   
   return os << str;
 }
+
+void count_all(std::istream& in, CounterCol &ccol) {
+  std::array<char, 8192> buffer{};
+  while (in) {
+    in.read(buffer.data(), buffer.size());
+    rng::for_each_n(buffer.begin(), in.gcount(), [&ccol](char ch) { ccol(ch); });
+  }
+
+}
+

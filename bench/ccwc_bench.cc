@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -79,9 +80,21 @@ void BM_CharCounting(benchmark::State& state) {
   state.SetBytesProcessed(static_cast<int64_t>(state.iterations()) * data.size());
 }
 
+void BM_CountAll(benchmark::State& state) {
+  const auto& data = sample_payload();
+  for (auto _ : state) {
+    auto counters = make_default_counters();
+    std::istringstream in(data);
+    count_all(in, counters);
+    benchmark::DoNotOptimize(counters);
+  }
+  state.SetBytesProcessed(static_cast<int64_t>(state.iterations()) * data.size());
+}
+
 BENCHMARK(BM_DefaultCounters);
 BENCHMARK(BM_BytesOnly);
 BENCHMARK(BM_CharCounting);
+BENCHMARK(BM_CountAll);
 
 }  // namespace
 
